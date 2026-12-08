@@ -377,10 +377,11 @@
     const ROW_GAP = 48;     // limb to a label's near edge, in rows
     const RUN = 14;         // shortest flat stretch of leader before the logo
     const RISE = 36;        // columns: how far above (or below) its place a label sits, so its leader kinks
+    const RISE_MAX = 64;    // columns: how far above its place a label may rise to make room for a neighbor
     const MIN_KINK = 12;    // columns: the least a label is ever offset from its place, even mid-glide
     const FLIP_HYST = 16;   // pixels of clearance a label wants before moving back above its place
     const KINK = 1 / Math.tan(30 * DEG);   // the leader's diagonal runs at 30 degrees, steeper only when it must
-    const EDGE = 12, TAG_GAP = 12, BOTTOM = 72;   // BOTTOM keeps labels clear of the links toggle
+    const EDGE = 12, TAG_GAP = 12, BOTTOM = EDGE;
     const SWITCH = 0.2;     // how far past the middle, in globe radii, a place goes before its label changes sides
     const SWAP_HYST = 10;   // pixels two places must pass each other by before their labels swap
     const FADE_S = 0.16;    // a label that changes sides or swaps fades out, moves, and fades back in
@@ -464,13 +465,18 @@
           }
         }
         if (columns) {
-          // A label sits RISE above its place (or below, when the space above is taken or off
-          // screen), never level with it, so its leader always kinks. Going top to bottom, each
-          // label takes the first spot clear of the one before. Switching between above and
-          // below fades, like a swap, so a label never passes through level with its place.
-          let floor = -Infinity;   // the lowest center the next label may take
+          // A label sits RISE above its place (or below, when there's no room above or it would be
+          // off screen), never level with it, so its leader always kinks. When a neighbor needs the
+          // room, a label above its place rises further, up to RISE_MAX, rather than sending the
+          // neighbor below. Switching between above and below fades, like a swap, so a label never
+          // passes through level with its place.
+          const gap = (a, b) => a.h / 2 + TAG_GAP + b.h / 2;
+          const highest = (p) => p.hover ? p.ly : p.vside < 0 ? p.py - RISE_MAX : p.py + RISE;
+          // Top down, decide above or below. A label fits above when its RISE spot is clear of the
+          // labels before it, with each of those risen as far as it may go.
+          let prev = null, prevTop = 0;
           for (const p of list) {
-            const half = p.h / 2, lo = Math.max(EDGE + half, floor), hi = H - BOTTOM - half;
+            const half = p.h / 2, lo = Math.max(EDGE + half, prev ? prevTop + gap(prev, p) : -Infinity), hi = H - BOTTOM - half;
             p.tx = cx + side * (R + COL_GAP + p.w / 2);
             if (p.hover) p.ty = p.ly;   // a hovered logo holds still; its leader stretches instead
             else {
@@ -482,9 +488,26 @@
                 if (p.snap) p.vside = want;   // just appearing: take the right spot directly
                 else if (!p.pending) p.pending = 'vflip';
               }
-              p.ty = clamp(p.vside < 0 ? above : below, lo, Math.max(lo, hi));
+              p.ty = p.vside < 0 ? above : below;
             }
-            floor = p.ty + half + TAG_GAP + half;
+            prev = p; prevTop = Math.max(lo, highest(p));
+          }
+          // Top down, each label takes its spot or the first one clear of the label before it.
+          prev = null;
+          for (const p of list) {
+            if (!p.hover) p.ty = Math.max(p.ty, EDGE + p.h / 2, prev ? prev.ty + gap(prev, p) : -Infinity);
+            prev = p;
+          }
+          // Bottom up, a label crowding the one below it rises as far as it may to make room.
+          for (let k = list.length - 2; k >= 0; k--) {
+            const p = list[k], n = list[k + 1], ceil = n.ty - gap(p, n);
+            if (!p.hover && p.ty > ceil) p.ty = Math.max(ceil, highest(p), EDGE + p.h / 2);
+          }
+          // Keep on screen, and never overlap, whatever that costs.
+          prev = null;
+          for (const p of list) {
+            if (!p.hover) p.ty = Math.max(Math.min(p.ty, H - BOTTOM - p.h / 2), EDGE + p.h / 2, prev ? prev.ty + gap(prev, p) : -Infinity);
+            prev = p;
           }
         } else {
           for (const p of list) {
