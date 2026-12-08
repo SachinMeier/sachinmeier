@@ -46,38 +46,72 @@
     a { color: inherit; text-decoration: none; }
     :focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; border-radius: 4px; }
 
-    /* Menu: three icons in ASCII brackets, each in its color from the globe's palette. No borders, no fill. */
-    .nav {
-      position: fixed; top: var(--s-200); left: 50%; transform: translateX(-50%); z-index: 50;
-      display: flex; align-items: center; gap: var(--s-300); white-space: nowrap;
+    /* Links live on the globe as annotation tags: a reticle on the place, and a dotted leader
+       line out past the limb that ends at the link's logo. JS positions them, easing every move
+       so they glide instead of jumping. The white is held back to the globe's own dim levels. */
+    :root { --ink-faint: rgba(255, 255, 255, 0.28); --ink-dim: rgba(255, 255, 255, 0.45); --ink: rgba(255, 255, 255, 0.78); }
+    #leaders { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; overflow: visible; }
+    #leaders .leader { fill: none; stroke: var(--ink-dim); stroke-width: 1; stroke-dasharray: 1 3; transition: stroke 150ms ease; }
+    #leaders .reticle { fill: #000000; stroke: var(--ink-dim); stroke-width: 1; transition: stroke 150ms ease; }
+    #leaders .core { fill: var(--ink); transition: fill 150ms ease; }
+    #leaders .pulse { fill: none; stroke: var(--ink-faint); stroke-width: 1; transform-box: fill-box; transform-origin: center; animation: pulse 2.4s var(--ease) infinite; }
+    #leaders .hot .leader, #leaders .hot .reticle { stroke: var(--accent); }
+    #leaders .hot .core { fill: var(--accent); }
+    @keyframes pulse { from { transform: scale(1); opacity: 0.8; } to { transform: scale(3.2); opacity: 0; } }
+
+    /* Just the logo, with a little padding for a comfortable hit area. On hover it gains the
+       old menu's ASCII brackets, drawn outside the box so the leader end does not move. */
+    .tag {
+      position: fixed; left: 0; top: 0; z-index: 45;
+      display: flex; align-items: center; justify-content: center; padding: 6px;
+      color: var(--accent); font-size: 22px; line-height: 1;
+      opacity: 0; pointer-events: none; will-change: transform, opacity;
+      transition: opacity 150ms ease;
     }
-    .nav a {
-      display: inline-flex; align-items: center; gap: var(--s-75); padding: var(--s-75) 0;
-      font-size: 1.875rem; line-height: 1; text-decoration: none;
+    .tag i, .tag svg { display: block; width: 22px; height: 22px; text-align: center; fill: currentColor; opacity: 0.85; transition: opacity 150ms ease; }
+    .tag::before, .tag::after {
+      position: absolute; top: 50%; color: var(--accent); font-size: 22px; line-height: 1;
+      opacity: 0; transition: opacity 200ms ease, transform 200ms var(--ease);
     }
-    .nav .pg { color: #D9B98C; }
-    .nav .li { color: #4F93F5; }
-    .nav .gh { color: #5CC66A; }
-    .nav a::before { content: "["; }
-    .nav a::after { content: "]"; }
-    .nav a::before, .nav a::after { opacity: 0.6; transition: opacity 200ms ease, transform 200ms ease; }
-    .nav a:hover::before { opacity: 1; transform: translateX(-4px); }
-    .nav a:hover::after { opacity: 1; transform: translateX(4px); }
-    .nav a:active::before, .nav a:active::after { transform: none; }
-    .nav a:focus-visible { outline: 1px solid var(--fg); outline-offset: 4px; }
-    .nav svg { height: 1em; width: auto; fill: currentColor; display: block; }
-    @media (prefers-reduced-motion: reduce) { .nav a:hover::before, .nav a:hover::after { transform: none; } }
+    .tag::before { content: "["; right: 100%; transform: translate(4px, -50%); }
+    .tag::after { content: "]"; left: 100%; transform: translate(-4px, -50%); }
+    .tag:hover i, .tag:hover svg, .tag:focus-visible i, .tag:focus-visible svg { opacity: 1; }
+    .tag:hover::before, .tag:hover::after, .tag:focus-visible::before, .tag:focus-visible::after { opacity: 1; }
+    .tag:hover::before, .tag:focus-visible::before { transform: translate(-2px, -50%); }
+    .tag:hover::after, .tag:focus-visible::after { transform: translate(2px, -50%); }
+    .tag:focus-visible { outline: none; }
+    body.dragging .tag { pointer-events: none !important; }
+
+    /* Links are off until toggled on. Hidden tags fade out, then leave the tab order. */
+    #leaders, .tag { visibility: visible; }
+    #leaders { transition: opacity 200ms ease; }
+    body.links-off #leaders, body.links-off .tag { opacity: 0 !important; pointer-events: none !important; visibility: hidden; transition: opacity 200ms ease, visibility 0s 200ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      #leaders .pulse { animation: none; opacity: 0; }
+      .tag::before, .tag::after { transition: opacity 200ms ease; }
+    }
 
     /* The globe fills the page */
     #ascii { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
     body.dragging #ascii { cursor: grabbing; }
   </style>
 </head>
-<body>
-  <nav class="nav" aria-label="Primary">
-    <a class="pg" href="https://pirategames.org" target="_blank" rel="noreferrer" aria-label="Pirate Games"><svg xmlns="http://www.w3.org/2000/svg" viewBox="11 18 78 72" aria-hidden="true"><defs><path id="pS" d="M 34 20 L 55 20 C 66 20,73 25,73 33 C 73 41.5,66 46,54 46 L 53 46 L 53 79 C 54 84,56 85,61 85 L 61 87 L 31 87 L 31 85 C 36 85,41 84,41 79 L 41 27 C 40 23,38 21,34 21 Z"/><mask id="mS" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/><use href="#pS" fill="#000" stroke="#000" stroke-width="6" stroke-linejoin="round"/></mask></defs><g mask="url(#mS)"><g transform="translate(50,61) rotate(32)"><rect x="-35" y="-2.6" width="70" height="5.2" rx="2.6"/><circle cx="-35" cy="-4.2" r="5"/><circle cx="-35" cy="4.2" r="5"/><circle cx="35" cy="-4.2" r="5"/><circle cx="35" cy="4.2" r="5"/></g><g transform="translate(50,61) rotate(-32)"><rect x="-35" y="-2.6" width="70" height="5.2" rx="2.6"/><circle cx="-35" cy="-4.2" r="5"/><circle cx="-35" cy="4.2" r="5"/><circle cx="35" cy="-4.2" r="5"/><circle cx="35" cy="4.2" r="5"/></g></g><path d="M 34 20 L 55 20 C 66 20,73 25,73 33 C 73 41.5,66 46,54 46 L 53 46 L 53 79 C 54 84,56 85,61 85 L 61 87 L 31 87 L 31 85 C 36 85,41 84,41 79 L 41 27 C 40 23,38 21,34 21 Z M 55 27 L 55 40 C 60 40,65 38,65.5 33.5 C 65 29,60 27,55 27 Z"/></svg></a>
-    <a class="li" href="https://www.linkedin.com/in/sachinmeier/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><i class="fab fa-linkedin-in" aria-hidden="true"></i></a>
-    <a class="gh" href="https://github.com/SachinMeier" target="_blank" rel="noreferrer" aria-label="GitHub"><i class="fab fa-github" aria-hidden="true"></i></a>
+<body class="links-off">
+  <svg id="leaders" aria-hidden="true"></svg>
+  <nav id="links" aria-label="Primary">
+    <a class="tag" href="https://www.linkedin.com/in/sachinmeier/" target="_blank" rel="noreferrer" aria-label="LinkedIn" data-lat="40.7128" data-lon="-74.0060" style="--accent:#4F93F5">
+      <i class="fab fa-linkedin-in" aria-hidden="true"></i>
+    </a>
+    <a class="tag" href="https://github.com/SachinMeier" target="_blank" rel="noreferrer" aria-label="GitHub" data-lat="37.7749" data-lon="-122.4194" style="--accent:#5CC66A">
+      <i class="fab fa-github" aria-hidden="true"></i>
+    </a>
+    <a class="tag" href="https://pirategames.org" target="_blank" rel="noreferrer" aria-label="Pirate Games" data-lat="21.3069" data-lon="-157.8583" style="--accent:#D9B98C">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="11 18 78 72" aria-hidden="true"><defs><path id="pS" d="M 34 20 L 55 20 C 66 20,73 25,73 33 C 73 41.5,66 46,54 46 L 53 46 L 53 79 C 54 84,56 85,61 85 L 61 87 L 31 87 L 31 85 C 36 85,41 84,41 79 L 41 27 C 40 23,38 21,34 21 Z"/><mask id="mS" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/><use href="#pS" fill="#000" stroke="#000" stroke-width="6" stroke-linejoin="round"/></mask></defs><g mask="url(#mS)"><g transform="translate(50,61) rotate(32)"><rect x="-35" y="-2.6" width="70" height="5.2" rx="2.6"/><circle cx="-35" cy="-4.2" r="5"/><circle cx="-35" cy="4.2" r="5"/><circle cx="35" cy="-4.2" r="5"/><circle cx="35" cy="4.2" r="5"/></g><g transform="translate(50,61) rotate(-32)"><rect x="-35" y="-2.6" width="70" height="5.2" rx="2.6"/><circle cx="-35" cy="-4.2" r="5"/><circle cx="-35" cy="4.2" r="5"/><circle cx="35" cy="-4.2" r="5"/><circle cx="35" cy="4.2" r="5"/></g></g><path d="M 34 20 L 55 20 C 66 20,73 25,73 33 C 73 41.5,66 46,54 46 L 53 46 L 53 79 C 54 84,56 85,61 85 L 61 87 L 31 87 L 31 85 C 36 85,41 84,41 79 L 41 27 C 40 23,38 21,34 21 Z M 55 27 L 55 40 C 60 40,65 38,65.5 33.5 C 65 29,60 27,55 27 Z"/></svg>
+    </a>
+    <a class="tag" href="https://sonar.pirategames.org" target="_blank" rel="noreferrer" aria-label="Sonar" data-lat="68.9585" data-lon="33.0827" style="--accent:#FF4A4A">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12 L12 2 A10 10 0 0 1 21.2 8.1 Z" opacity="0.35"/><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.3" opacity="0.7"/><path d="M12 12 L19.1 4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="1.5"/><circle cx="16.2" cy="15.6" r="1.6"/></svg>
+    </a>
   </nav>
 
   <canvas id="ascii" role="img" aria-label="Rotating dithered ASCII globe with an orbiting moon and the name Sachin Meier fixed at its center"></canvas>
@@ -142,20 +176,43 @@
     const ALBEDO = [0.223, 0.223, 0.223, 1, 1, 1, 1, 1];
     // City lights, drawn on the night side from the green channel of the class texture.
     // Four brightness steps, each with its own glyph and warm color, dim amber to near white.
+    // They follow the sun's true elevation at each cell (from the class pass, below), not how
+    // bright the cell looks, so a low winter afternoon sun still reads as day.
     const LIGHT_RAMP = ['.', ':', '+', '#'];
     const LIGHT_COLORS = ['#A07E3C', '#D9B45A', '#F5DC8C', '#FFF4CF'];
-    const NIGHT_START = 0.42, NIGHT_END = 0.7;   // illumination where lights are fully on, and where they are gone
+    const LIGHTS_FULL = -0.1, LIGHTS_GONE = 0.05;   // sine of the sun's elevation: fully on by civil dusk (-6 degrees), gone above +3
+    // Daylight lift. Lambert shading alone leaves a low sun (a winter afternoon) looking like
+    // dusk, though to the eye it is plainly day. Wherever the sun is up, brightness is raised by
+    // up to this fraction, fading in from sunrise to about 17 degrees of elevation.
+    const DAY_LIFT = 0.5, DAY_FROM = -0.03, DAY_FULL = 0.3;
     const LIGHT_STEPS = [0.08, 0.3, 0.55, 0.8];   // glow thresholds for each ramp step; the top one is reserved for city cores
 
     const litMat = new THREE.MeshStandardMaterial({ map: worldTex, emissive: 0xffffff, emissiveMap: worldTex, emissiveIntensity: 0.2, roughness: 0.9, metalness: 0 });
-    const classMat = new THREE.MeshBasicMaterial({ map: classTex });
+    // The class pass: red is the terrain class and green the city lights, straight from
+    // classes.png, and blue is the sine of the sun's elevation there, mapped from [-1, 1] to [0, 1].
+    const classMat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: classTex }, sunDir: { value: new THREE.Vector3(0, 0, 1) } },
+      vertexShader: `
+        varying vec2 vUv; varying vec3 vNormalW;
+        void main() {
+          vUv = uv; vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform sampler2D map; uniform vec3 sunDir;
+        varying vec2 vUv; varying vec3 vNormalW;
+        void main() {
+          vec4 t = texture2D(map, vUv);
+          gl_FragColor = vec4(t.r, t.g, 0.5 + 0.5 * dot(normalize(vNormalW), sunDir), 1.0);
+        }`,
+    });
     const globe = new THREE.Mesh(new THREE.SphereGeometry(1.0, 96, 64), litMat);
 
     // Daylight. The sun is a child of the globe, so it turns with the Earth and the terminator
     // stays on the right geography no matter how the globe is spun. Its direction comes from the
     // clock: solar declination from the day of the year, subsolar longitude from UTC time with
     // the equation of time applied.
-    const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+    const sun = new THREE.DirectionalLight(0xffffff, 3.6);
     globe.add(sun); globe.add(sun.target);
     sun.target.position.set(0, 0, 0);
     function sunDirection(date) {
@@ -188,6 +245,7 @@
     const SPINS_PER_ORBIT = 2;
     const MOON_R = 0.2;             // relative to Earth; the true ratio is 0.27
     const MOON_ORBIT = 1.45;        // true value is about 60; this one keeps it on screen
+    const MOON_MIN_SCREEN = 600;    // CSS px on the short side; below this the moon is hidden
     const MOON_PERIOD_S = SPINS_PER_ORBIT * SPIN_S;
     const MOON_SPEEDUP = reduced ? 1 : 27.32 * 86400 / MOON_PERIOD_S;
     const DEG = Math.PI / 180, J2000 = Date.UTC(2000, 0, 1, 12);
@@ -284,6 +342,233 @@
       ctx.fillStyle = '#FF4A4A'; ctx.fillText('=', (x + 1) * cellW, y * cellH);
     }
 
+    // Link tags pinned to places on the globe. Each gets a reticle on the place and a dotted
+    // leader line that runs out past the limb, then bends into the link's logo.
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const leaders = document.getElementById('leaders');
+    const PINS = [...document.querySelectorAll('.tag')].map((el) => {
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.style.setProperty('--accent', el.style.getPropertyValue('--accent'));
+      const line = document.createElementNS(SVG_NS, 'path'); line.setAttribute('class', 'leader');
+      const mark = document.createElementNS(SVG_NS, 'g');
+      mark.innerHTML = '<circle class="pulse" r="4"/><rect class="reticle" x="-3.5" y="-3.5" width="7" height="7"/><rect class="core" x="-1" y="-1" width="2" height="2"/>';
+      g.append(line, mark); leaders.append(g);
+      // lx, ly: the label's eased center; tx, ty: where it is headed; hover: under the pointer, so held still (see placeTags).
+      const pin = { el, g, line, mark, local: latLonToVector(+el.dataset.lat * DEG, +el.dataset.lon * DEG), w: 34, h: 34, hot: false, hover: false, vis: 0, lx: 0, ly: 0, vx: 0, vy: 0, tx: 0, ty: 0, side: 1, hside: 1, fade: 1, pending: false, snap: false, shown: false, key: '' };
+      const setHot = (on) => { pin.hot = on; g.classList.toggle('hot', on); };
+      el.addEventListener('pointerenter', () => { pin.hover = true; setHot(true); });
+      el.addEventListener('pointerleave', () => { pin.hover = false; setHot(document.activeElement === el); });
+      el.addEventListener('focus', () => { setHot(true); if (el.matches(':focus-visible')) focusPin = pin; });
+      el.addEventListener('blur', () => { setHot(el.matches(':hover')); if (focusPin === pin) focusPin = null; });
+      return pin;
+    });
+    let focusPin = null;   // a tag reached by keyboard turns its place toward the camera
+    PINS.forEach((p) => new ResizeObserver(() => { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }).observe(p.el));
+
+    const pinW = new THREE.Vector3(), pinN = new THREE.Vector3(), pinCam = new THREE.Vector3();
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    // Labels sit in two columns well clear of the globe, one on each side, level with their
+    // places where they can be. As the globe turns a label only slides up and down its column,
+    // at the pace of its place. Its leader leaves the place at 45 degrees (steeper when it must,
+    // never flatter), bends, and runs flat into the logo. On a narrow screen the columns become
+    // rows above and below the globe, by the same rules turned on their side.
+    const COL_GAP = 84;     // limb to a label's near edge, in columns
+    const ROW_GAP = 48;     // limb to a label's near edge, in rows
+    const RUN = 14;         // shortest flat stretch of leader before the logo
+    const RISE = 36;        // columns: how far above (or below) its place a label sits, so its leader kinks
+    const RISE_MAX = 64;    // columns: how far above its place a label may rise to make room for a neighbor
+    const MIN_KINK = 12;    // columns: the least a label is ever offset from its place, even mid-glide
+    const FLIP_HYST = 16;   // pixels of clearance a label wants before moving back above its place
+    const KINK = 1 / Math.tan(30 * DEG);   // the leader's diagonal runs at 30 degrees, steeper only when it must
+    const EDGE = 12, TAG_GAP = 12, BOTTOM = EDGE;
+    const SWITCH = 0.2;     // how far past the middle, in globe radii, a place goes before its label changes sides
+    const SWAP_HYST = 10;   // pixels two places must pass each other by before their labels swap
+    const FADE_S = 0.16;    // a label that changes sides or swaps fades out, moves, and fades back in
+    // Labels follow their targets on a critically damped spring: every move eases in and out with
+    // no sudden start, and long moves are capped to a glide.
+    const FOLLOW_S = 0.18, MAX_SPEED = 900;   // seconds to settle, roughly; pixels per second
+    function damp(cur, target, vel, dt) {
+      const omega = 2 / FOLLOW_S, x = omega * dt, decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+      const change = clamp(cur - target, -MAX_SPEED * FOLLOW_S, MAX_SPEED * FOLLOW_S), goal = cur - change;
+      const temp = (vel + omega * change) * dt;
+      let v = (vel - omega * temp) * decay, out = goal + (change + temp) * decay;
+      if ((target - cur > 0) === (out > target)) { out = target; v = 0; }   // never overshoot
+      return [out, v];
+    }
+    // Each column (or row) keeps its labels in the order of their places. A pair trades places
+    // only once their places have clearly passed each other, and does it by fading, never by
+    // sliding through one another, so leaders never tangle.
+    const order = { [-1]: [], [1]: [] };
+    let lastPlace = 0, lastMode = '';
+    function placeTags(now) {
+      const dt = Math.min(0.1, (now - lastPlace) / 1000);
+      lastPlace = now;
+      const W = cols * cellW, H = rows * cellH, cx = W / 2, cy = H / 2;
+      // Screen radius of the globe's silhouette; the camera looks at its center down the z axis.
+      const R = Math.tan(Math.asin(1 / camera.position.z)) / Math.tan(camera.fov / 2 * DEG) * H / 2;
+      const columns = cx + R + COL_GAP + Math.max(...PINS.map((p) => p.w)) + EDGE <= W;
+      const mode = columns ? 'col' : 'row';
+      if (mode !== lastMode) { order[-1] = []; order[1] = []; for (const p of PINS) p.shown = false; lastMode = mode; }
+      // Position along the column (or row), and joining one in the right place.
+      const key = (p) => columns ? p.py : p.px;
+      const join = (p) => { const list = order[p.side], i = list.findIndex((q) => key(q) > key(p)); list.splice(i < 0 ? list.length : i, 0, p); };
+      for (const p of PINS) {
+        pinW.copy(p.local).applyQuaternion(globe.quaternion);
+        const facing = pinW.dot(pinCam.subVectors(camera.position, pinW).normalize());
+        pinN.copy(pinW).project(camera);
+        p.px = (pinN.x + 1) / 2 * W; p.py = (1 - pinN.y) / 2 * H;
+        // Hidden while the moon passes in front of the place, unless the tag is in use.
+        const gx = Math.floor(p.px / cellW), gy = Math.floor(p.py / cellH);
+        let covered = false;
+        if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) covered = Math.round(cbuf[((rows - 1 - gy) * cols + gx) * 4] / CLASS_STEP) === MOON_CLASS;
+        p.vis = covered && !p.hot ? 0 : smooth(0.06, 0.28, facing);
+        const dx = p.px - cx, dy = p.py - cy;
+        // Columns: which side of the globe. Rows: above or below it, and (hside) which side of
+        // its bend the logo sits, toward the middle of the screen.
+        const want = columns ? (dx < 0 ? -1 : 1) : (dy < 0 ? -1 : 1), wantH = dx < 0 ? 1 : -1;
+        if (p.vis <= 0.01) {
+          if (p.shown) order[p.side] = order[p.side].filter((q) => q !== p);
+          p.shown = false; continue;
+        }
+        if (!p.shown) {
+          p.side = want; p.hside = wantH; p.vside = -1; p.fade = 1; p.pending = false; p.snap = true; p.shown = true;
+          join(p);
+        } else if (!p.pending && !p.hover) {
+          const far = columns ? Math.abs(dx) : Math.abs(dy);
+          if ((want !== p.side && far > SWITCH * R) || (!columns && wantH !== p.hside && Math.abs(dx) > SWITCH * R)) p.pending = 'side';
+        }
+        // A pending label fades out where it is, then moves and fades back in.
+        if (p.pending) {
+          p.fade -= dt / FADE_S;
+          if (p.fade <= 0) {
+            p.fade = 0; p.snap = true;
+            if (p.pending === 'vflip') p.vside = -p.vside;
+            if (p.pending === 'side') {
+              order[p.side] = order[p.side].filter((q) => q !== p);
+              p.side = want; p.hside = wantH; join(p);
+            }
+            p.pending = false;
+          }
+        } else p.fade = Math.min(1, p.fade + dt / FADE_S);
+      }
+      for (const side of [-1, 1]) {
+        const list = order[side];
+        // The order only changes when two neighbors' places have clearly passed each other.
+        // Then they trade places in the order at once, and both labels fade out and back in at
+        // their new spots, so the targets of everything else stay consistent throughout.
+        for (let k = 1; k < list.length; k++) {
+          const a = list[k - 1], b = list[k];
+          if (key(a) - key(b) > SWAP_HYST && !a.pending && !b.pending && !a.hover && !b.hover) {
+            list[k - 1] = b; list[k] = a;
+            a.pending = b.pending = 'swap';
+          }
+        }
+        if (columns) {
+          // A label sits RISE above its place (or below, when there's no room above or it would be
+          // off screen), never level with it, so its leader always kinks. When a neighbor needs the
+          // room, a label above its place rises further, up to RISE_MAX, rather than sending the
+          // neighbor below. Switching between above and below fades, like a swap, so a label never
+          // passes through level with its place.
+          const gap = (a, b) => a.h / 2 + TAG_GAP + b.h / 2;
+          const highest = (p) => p.hover ? p.ly : p.vside < 0 ? p.py - RISE_MAX : p.py + RISE;
+          // Top down, decide above or below. A label fits above when its RISE spot is clear of the
+          // labels before it, with each of those risen as far as it may go.
+          let prev = null, prevTop = 0;
+          for (const p of list) {
+            const half = p.h / 2, lo = Math.max(EDGE + half, prev ? prevTop + gap(prev, p) : -Infinity), hi = H - BOTTOM - half;
+            p.tx = cx + side * (R + COL_GAP + p.w / 2);
+            if (p.hover) p.ty = p.ly;   // a hovered logo holds still; its leader stretches instead
+            else {
+              const above = p.py - RISE, below = p.py + RISE;
+              const fitsAbove = above >= lo && above <= hi, fitsBelow = below >= lo && below <= hi;
+              // Prefer above; go below only when above does not fit, and come back once it clearly does.
+              const want = fitsAbove && (p.vside < 0 || above >= lo + FLIP_HYST) ? -1 : fitsBelow ? 1 : p.vside;
+              if (want !== p.vside) {
+                if (p.snap) p.vside = want;   // just appearing: take the right spot directly
+                else if (!p.pending) p.pending = 'vflip';
+              }
+              p.ty = p.vside < 0 ? above : below;
+            }
+            prev = p; prevTop = Math.max(lo, highest(p));
+          }
+          // Top down, each label takes its spot or the first one clear of the label before it.
+          prev = null;
+          for (const p of list) {
+            if (!p.hover) p.ty = Math.max(p.ty, EDGE + p.h / 2, prev ? prev.ty + gap(prev, p) : -Infinity);
+            prev = p;
+          }
+          // Bottom up, a label crowding the one below it rises as far as it may to make room.
+          for (let k = list.length - 2; k >= 0; k--) {
+            const p = list[k], n = list[k + 1], ceil = n.ty - gap(p, n);
+            if (!p.hover && p.ty > ceil) p.ty = Math.max(ceil, highest(p), EDGE + p.h / 2);
+          }
+          // Keep on screen, and never overlap, whatever that costs.
+          prev = null;
+          for (const p of list) {
+            if (!p.hover) p.ty = Math.max(Math.min(p.ty, H - BOTTOM - p.h / 2), EDGE + p.h / 2, prev ? prev.ty + gap(prev, p) : -Infinity);
+            prev = p;
+          }
+        } else {
+          for (const p of list) {
+            p.tx = p.px + p.hside * (RUN + p.w / 2 + 6); p.ty = cy + side * (R + ROW_GAP + p.h / 2);
+            if (p.hover) { p.tx = p.lx; p.ty = p.ly; }
+          }
+        }
+        // Rows: spread the targets so neighbors keep a gap, leaving any hovered logo where it is.
+        const m = 'tx', size = (p) => p.w;
+        const lo = EDGE, hi = W - EDGE;
+        for (let pass = 0; !columns && pass < 2; pass++) {
+          for (let k = 1; k < list.length; k++) {
+            const a = list[k - 1], b = list[k], gap = (size(a) + size(b)) / 2 + TAG_GAP;
+            if (!b.hover) b[m] = Math.max(b[m], a[m] + gap);
+          }
+          for (let k = list.length - 1; k >= 0; k--) {
+            const p = list[k];
+            if (p.hover) continue;
+            const limit = k === list.length - 1 ? hi - size(p) / 2 : list[k + 1][m] - (size(p) + size(list[k + 1])) / 2 - TAG_GAP;
+            p[m] = Math.max(lo + size(p) / 2, Math.min(p[m], limit));
+          }
+        }
+        if (!columns) for (const p of list) p.ty = clamp(p.ty, EDGE + p.h / 2, H - BOTTOM - p.h / 2);
+        for (const p of list) {
+          if (p.snap) { p.lx = p.tx; p.ly = p.ty; p.vx = p.vy = 0; p.snap = false; }
+          else if (!p.pending && !p.hover) {
+            [p.lx, p.vx] = damp(p.lx, p.tx, p.vx, dt);
+            [p.ly, p.vy] = damp(p.ly, p.ty, p.vy, dt);
+          }
+          // Even while catching up with a fast drag, a column label stays clear of level with its
+          // place, so the leader's kink never flattens out.
+          if (columns && !p.hover) p.ly = p.vside < 0 ? Math.min(p.ly, p.py - MIN_KINK) : Math.max(p.ly, p.py + MIN_KINK);
+        }
+      }
+      for (const p of PINS) {
+        if (!p.shown) {
+          if (p.key !== 'hidden') { p.key = 'hidden'; p.el.style.opacity = '0'; p.el.style.pointerEvents = 'none'; p.g.style.display = 'none'; }
+          continue;
+        }
+        // Leader: from the place, a 30 degree diagonal (steeper if the logo is too close for it)
+        // to a bend level with the logo, then flat into the logo's near edge. s is the side of
+        // the bend the logo is on.
+        const s = columns ? p.side : p.hside;
+        const qx = p.lx - s * p.w / 2, qy = Math.round(p.ly) + 0.5;
+        const room = s * (qx - p.px) - RUN;
+        const ex = p.px + s * Math.max(0, Math.min(Math.abs(qy - p.py) * KINK, room));
+        const d = `M${p.px.toFixed(1)} ${p.py.toFixed(1)}L${ex.toFixed(1)} ${qy}L${qx.toFixed(1)} ${qy}`;
+        const left = Math.round(p.lx - p.w / 2), top = Math.round(p.ly - p.h / 2), op = (p.vis * p.fade).toFixed(2);
+        const key = `${left},${top},${op},${d}`;
+        if (key === p.key) continue;   // nothing moved, so leave the DOM alone
+        p.key = key;
+        p.el.style.transform = `translate(${left}px, ${top}px)`;
+        p.el.style.opacity = op;
+        p.el.style.pointerEvents = +op > 0.4 || p.hover ? 'auto' : 'none';
+        p.g.style.display = '';
+        p.g.style.opacity = op;
+        p.line.setAttribute('d', d);
+        p.mark.setAttribute('transform', `translate(${p.px.toFixed(1)} ${p.py.toFixed(1)})`);
+      }
+    }
+
     // Orientation lives in a quaternion so the globe can turn on any axis.
     // Start tilted 23.4 degrees with the Pacific facing the camera.
     const REST_YAW = Math.PI / 2 - 2 * Math.PI * 0.055;
@@ -314,6 +599,7 @@
     updateSun();
     setInterval(updateSun, 60 * 1000);
     const DRAG = 0.008;
+    const FRONT = new THREE.Vector3(0, 0.3, 1).normalize(), IDENTITY_Q = new THREE.Quaternion();
     const RAMP_MS = 2500;   // time for the idle spin to reach full speed after a drag
     const PAUSE_MS = 300;   // quiet moment after releasing before the ramp begins
 
@@ -350,8 +636,11 @@
       // including the extra reach the moon has in perspective when it is nearest the camera.
       const halfFov = (camera.fov / 2) * Math.PI / 180;
       const narrow = Math.min(camera.aspect, 1);
-      let half = 1.45;
-      for (let pass = 0; pass < 2; pass++) {
+      // On small screens the moon's orbit would shrink the Earth to a speck, so the moon is left
+      // out and the Earth alone fills the narrow axis.
+      moon.visible = Math.min(w, h) >= MOON_MIN_SCREEN;
+      let half = moon.visible ? 1.45 : 1.12;
+      for (let pass = 0; moon.visible && pass < 2; pass++) {
         const dist = half / (Math.tan(halfFov) * narrow);
         half = 1.45;
         for (let a = 0; a < 2 * Math.PI; a += 0.05) {
@@ -376,7 +665,8 @@
       renderer.setRenderTarget(rt);
       renderer.render(scene, camera);
       renderer.readRenderTargetPixels(rt, 0, 0, cols, rows, buf);
-      // Pass 2: unlit class map, gives the color for each cell.
+      // Pass 2: unlit class map, gives the color for each cell and the sun's elevation there.
+      sun.getWorldPosition(classMat.uniforms.sunDir.value).normalize();
       globe.material = classMat; moon.material = moonClassMat;
       renderer.render(scene, camera);
       renderer.readRenderTargetPixels(rt, 0, 0, cols, rows, cbuf);
@@ -392,7 +682,9 @@
         let run = '', runColor = null, runStart = 0;
         for (let x = 0; x < cols; x++) {
           const i = (srcY * cols + x) * 4;
-          const lum = (0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2]) / 255;
+          const sunSin = cbuf[i + 2] / 255 * 2 - 1;   // sine of the sun's elevation at this cell
+          const lit = (0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2]) / 255;
+          const lum = Math.min(1, lit * (1 + DAY_LIFT * smooth(DAY_FROM, DAY_FULL, sunSin)));
           const q = Math.floor(lum * levels + BAYER[y & 7][x & 7]);
           let c = RAMP[Math.min(levels, Math.max(0, q))];
           const nameIdx = y === nameRow && x >= nameCol && x < nameCol + NAME.length && NAME[x - nameCol] !== ' ' ? x - nameCol : -1;
@@ -402,8 +694,8 @@
             const cls = Math.min(PALETTE.length - 1, Math.round(cbuf[i] / CLASS_STEP));
             const light = Math.min(1, lum / ALBEDO[cls]);
             color = SHADED[cls][Math.min(3, Math.floor(light * 4))];
-            // Night lights fade in as the terminator passes.
-            const night = 1 - Math.min(1, Math.max(0, (light - NIGHT_START) / (NIGHT_END - NIGHT_START)));
+            // Night lights fade in as the sun sets at this cell.
+            const night = 1 - Math.min(1, Math.max(0, (sunSin - LIGHTS_FULL) / (LIGHTS_GONE - LIGHTS_FULL)));
             // Ease each cell toward its target so lights breathe in and out instead of glittering.
             const gi = y * cols + x;
             const target = (cbuf[i + 1] / 255) * night, prev = glowBuf[gi];
@@ -445,6 +737,16 @@
       requestAnimationFrame(tick);
       if (!rt || document.hidden) return;
       const now = performance.now();
+      // While a tag is hovered or focused the idle spin eases to a stop, so the target holds still.
+      if (focusPin && !dragging) {
+        // Keyboard focus on a tag whose place is on the far side turns it into view.
+        pinW.copy(focusPin.local).applyQuaternion(globe.quaternion);
+        if (pinW.dot(pinCam.copy(camera.position).normalize()) < 0.7) {
+          tmpQ.setFromUnitVectors(pinW, FRONT);
+          globe.quaternion.premultiply(tmpQ.slerp(IDENTITY_Q, 0.88));
+          spin.set(0, 0, 0); dirty = true;
+        }
+      }
       if (dragging) dirty = true;
       else {
         // Flick inertia decays on its own axis.
@@ -456,14 +758,18 @@
           if (rate > 0) { globe.rotateY(rate); dirty = true; }
         }
       }
-      if (!reduced) { placeMoon(); dirty = true; }
+      if (!reduced && moon.visible) { placeMoon(); dirty = true; }
       if (dirty) { draw(); dirty = false; savePose(false); }
+      placeTags(now);
     }
 
     // Drag anywhere to spin the globe freely. Horizontal drag turns about the screen's
     // vertical axis, vertical drag about its horizontal axis, and any mix in between.
+    // A press that barely moves is a click, and toggles the links instead of spinning.
+    const CLICK_SLOP = 6;
+    let downX = 0, downY = 0, travel = 0;
     out.addEventListener('pointerdown', (e) => {
-      dragging = true; lastX = e.clientX; lastY = e.clientY; lastT = performance.now(); spin.set(0, 0, 0);
+      dragging = true; lastX = downX = e.clientX; lastY = downY = e.clientY; travel = 0; lastT = performance.now(); spin.set(0, 0, 0);
       document.body.classList.add('dragging'); try { out.setPointerCapture(e.pointerId); } catch (err) {}
     });
     out.addEventListener('pointermove', (e) => {
@@ -476,11 +782,29 @@
         spin.set(dy, dx, 0).normalize().multiplyScalar(angle * k);
       }
       lastX = e.clientX; lastY = e.clientY; lastT = now;
+      travel = Math.max(travel, Math.hypot(e.clientX - downX, e.clientY - downY));
     });
     const end = () => { if (!dragging) return; dragging = false; document.body.classList.remove('dragging'); idleUntil = performance.now() + PAUSE_MS; savePose(true); };
-    out.addEventListener('pointerup', end);
+    out.addEventListener('pointerup', (e) => {
+      const click = dragging && travel < CLICK_SLOP && Math.hypot(e.clientX - downX, e.clientY - downY) < CLICK_SLOP;
+      end();
+      if (click) { idleUntil = 0; setLinks(!linksOn); }  // a click doesn't pause the spin
+    });
     out.addEventListener('pointercancel', end);
     out.addEventListener('lostpointercapture', end);
+    // Links start hidden. A click or tap on the page, L, Enter or Space shows and hides them.
+    let linksOn = false;
+    function setLinks(on) {
+      linksOn = on;
+      document.body.classList.toggle('links-off', !on);
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'l' && e.key !== 'L' && e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      // Enter or Space on a focused link opens it rather than toggling.
+      if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select, [contenteditable]')) return;
+      setLinks(!linksOn); e.preventDefault();
+    });
     window.addEventListener('keydown', (e) => {
       const step = 0.12;
       if (e.key === 'ArrowLeft') turn(0, 1, 0, -step);
